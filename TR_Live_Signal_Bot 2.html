@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TR Live Signal Bot</title>
+<style>
+body{margin:0;background:#06151b;color:#eef9f5;font-family:-apple-system,BlinkMacSystemFont,Arial}
+main{max-width:460px;margin:auto;padding:22px 16px}.head{display:flex;gap:14px;align-items:center;margin:10px 0 20px}.logo{width:62px;height:62px;border:3px solid #00ef9b;border-radius:50%;display:grid;place-items:center;color:#00ef9b;font-weight:900;font-size:23px}.sub{color:#80aaa3;font-size:12px}
+.card{border:1.5px solid #00ef9b;border-radius:20px;padding:20px;background:#091d24}select,button{width:100%;height:55px;margin-top:10px;border-radius:12px;font-size:16px}select{background:#102a32;color:#fff;border:1px solid #39636a;padding:0 12px}button{background:#00df91;border:0;font-weight:900}
+.status{text-align:center;color:#00ef9b;letter-spacing:4px;font-weight:900;margin:8px}.result{display:none;margin-top:16px;text-align:center;padding:18px;border:1px solid #3d6467;border-radius:15px}.sig{font-size:39px;font-weight:950}.up{color:#00ef9b}.down{color:#ff6477}.none{color:#ffd166}.data{line-height:1.9;color:#b8d1cc;font-size:14px}.reason{font-size:12px;margin-top:8px}.err{color:#ff9c9c;font-size:13px;margin-top:12px}.note{color:#789a95;font-size:11px;line-height:1.5;margin-top:16px}
+</style>
+</head>
+<body><main>
+<div class="head"><div class="logo">TR</div><div><h1 style="margin:0">TR LIVE SIGNAL</h1><div class="sub">Live Binance candles • EMA • RSI • momentum</div></div></div>
+<section class="card">
+<div id="status" class="status">READY</div>
+<select id="pair"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="BNBUSDT">BNB/USDT</option><option value="SOLUSDT">SOL/USDT</option></select>
+<select id="tf"><option value="1m">1 Minute</option><option value="5m">5 Minutes</option><option value="15m">15 Minutes</option></select>
+<button id="scan">GET LIVE SIGNAL</button>
+<div id="result" class="result"><div id="sig" class="sig"></div><div id="data" class="data"></div><div id="reason" class="reason"></div></div>
+<div id="err" class="err"></div>
+<div class="note">Live data source: Binance public market-data API. This version is for crypto, not Quotex/forex. It does not place trades and signals are not guaranteed.</div>
+</section></main>
+<script>
+function ema(a,p){let k=2/(p+1),e=a[0];for(let i=1;i<a.length;i++)e=a[i]*k+e*(1-k);return e}
+function rsi(a,p=14){let g=0,l=0;for(let i=1;i<=p;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}g/=p;l/=p;for(let i=p+1;i<a.length;i++){let d=a[i]-a[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p}return l===0?100:100-100/(1+g/l)}
+async function getSignal(){
+ const pair=document.getElementById('pair').value,tf=document.getElementById('tf').value;
+ const status=document.getElementById('status'),err=document.getElementById('err'),res=document.getElementById('result'),sig=document.getElementById('sig');
+ status.textContent='SCANNING';err.textContent='';res.style.display='none';
+ try{
+  const u=`https://api.binance.com/api/v3/klines?symbol=${pair}&interval=${tf}&limit=80`;
+  const data=await fetch(u).then(x=>{if(!x.ok)throw Error('Market data unavailable');return x.json()});
+  const closes=data.map(x=>+x[4]), highs=data.map(x=>+x[2]), lows=data.map(x=>+x[3]);
+  const e9=ema(closes,9),e21=ema(closes,21),rv=rsi(closes),last=closes.at(-1);
+  const support=Math.min(...lows.slice(-20)),resistance=Math.max(...highs.slice(-20));
+  const bull=e9>e21&&rv>52&&last>e9, bear=e9<e21&&rv<48&&last<e9;
+  let s='NO TRADE',c='none',why='EMA/RSI conditions are mixed.';
+  if(bull){s='UP ↑';c='up';why='EMA9 above EMA21 + RSI bullish + price above EMA9.'}
+  else if(bear){s='DOWN ↓';c='down';why='EMA9 below EMA21 + RSI bearish + price below EMA9.'}
+  sig.textContent=s;sig.className='sig '+c;
+  document.getElementById('data').innerHTML=`${pair.replace('USDT','/USDT')} • ${tf}<br>Price: ${last.toFixed(2)}<br>RSI: ${rv.toFixed(1)} • EMA9: ${e9.toFixed(2)} • EMA21: ${e21.toFixed(2)}<br>20-candle Support: ${support.toFixed(2)} • Resistance: ${resistance.toFixed(2)}`;
+  document.getElementById('reason').textContent=why;
+  res.style.display='block';status.textContent='LIVE RESULT';
+ }catch(e){err.textContent='Live data could not be loaded. Check internet connection or try again.';status.textContent='ERROR'}
+}
+document.getElementById('scan').onclick=getSignal;
+</script></body></html>
